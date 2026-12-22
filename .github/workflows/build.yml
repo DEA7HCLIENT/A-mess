@@ -1,18 +1,37 @@
-name: APK
-on: [push, workflow_dispatch]
+name: Build
+
+on:
+  push:
+  workflow_dispatch:
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: unzip -o D3KWEX-NEW.zip -d /tmp/project
-      - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 17 }
-      - uses: gradle/actions/setup-gradle@v4
-        with: { gradle-version: '8.9' }
-      - run: gradle assembleDebug
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Unzip
+        run: unzip -o d3kwex-node.zip -d /tmp/project
+
+      - name: Syntax check
         working-directory: /tmp/project
+        run: node --check server.js
+
+      - name: Smoke test
+        working-directory: /tmp/project
+        run: |
+          cp -r . /tmp/smoke
+          cd /tmp/smoke
+          PORT=3000 node server.js &
+          PID=$!
+          curl -fsS --retry 10 --retry-delay 1 --retry-connrefused http://localhost:3000/ > /dev/null
+          kill $PID
+
       - uses: actions/upload-artifact@v4
         with:
-          name: D3KWEX-NEW-apk
-          path: /tmp/project/app/build/outputs/apk/debug/app-debug.apk
+          name: d3kwex-build
+          path: /tmp/project
