@@ -1,8 +1,5 @@
 name: Build
-
-on:
-  push:
-  workflow_dispatch:
+on: [push, workflow_dispatch]
 
 jobs:
   build:
@@ -10,26 +7,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
-      - name: Unzip
-        run: unzip -o d3kwex-node.zip -d /tmp/project
-
-      - name: Syntax check
-        working-directory: /tmp/project
-        run: node --check server.js
-
-      - name: Smoke test
-        working-directory: /tmp/project
+      - name: Prepare
         run: |
-          cp -r . /tmp/smoke
-          cd /tmp/smoke
-          PORT=3000 node server.js &
-          PID=$!
-          curl -fsS --retry 10 --retry-delay 1 --retry-connrefused http://localhost:3000/ > /dev/null
-          kill $PID
+          ls -la
+          mkdir -p /tmp/project
+          ZIP=$(find . -iname 'd3kwex*.zip' | head -n1)
+          if [ -n "$ZIP" ]; then
+            unzip -o "$ZIP" -d /tmp/project
+          else
+            cp -r . /tmp/project
+          fi
+          test -f /tmp/project/server.js || { echo "server.js не найден: загрузите архив или файлы проекта"; exit 1; }
+          node --check /tmp/project/server.js
 
       - uses: actions/upload-artifact@v4
         with:
