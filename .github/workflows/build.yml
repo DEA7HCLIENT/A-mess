@@ -11,69 +11,34 @@ permissions:
   contents: read
 
 jobs:
-  build:
-    name: Build WEX APK
+  inspect:
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout
         uses: actions/checkout@v5
-        with:
-          persist-credentials: false
 
-      - name: Setup Java
-        uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v4
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
-
-      - name: Find Gradle project
-        id: project
-        shell: bash
+      - name: Inspect project
         run: |
-          echo "Searching for Gradle wrapper..."
+          echo "===== ROOT ====="
+          ls -la
 
-          WRAPPER=$(find . -type f -name gradlew \
-            -not -path '*/.git/*' | head -n 1)
+          echo "===== ALL FILES ====="
+          find . -maxdepth 6 -type f | sort | head -500
 
-          if [ -n "$WRAPPER" ]; then
-            PROJECT_DIR=$(dirname "$WRAPPER")
-            echo "dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
-            echo "Found wrapper: $WRAPPER"
-          else
-            echo "Gradle wrapper not found."
-            find . -maxdepth 4 -type f \
-              \( -name build.gradle -o \
-                 -name build.gradle.kts -o \
-                 -name settings.gradle -o \
-                 -name settings.gradle.kts \)
-            exit 1
-          fi
+          echo "===== GRADLE FILES ====="
+          find . -type f \( \
+            -name "gradlew" -o \
+            -name "build.gradle" -o \
+            -name "build.gradle.kts" -o \
+            -name "settings.gradle" -o \
+            -name "settings.gradle.kts" \
+          \)
 
-      - name: Install Android SDK
-        run: |
-          sdkmanager --install \
-            "platform-tools" \
-            "platforms;android-35" \
-            "build-tools;35.0.0"
-
-      - name: Build WEX CLIENT
-        working-directory: ${{ steps.project.outputs.dir }}
-        run: |
-          chmod +x gradlew
-          ./gradlew assembleDebug --stacktrace
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: WEX-CLIENT-2.07-APK
-          path: |
-            **/build/outputs/apk/**/*.apk
-          if-no-files-found: error
-          retention-days: 14
+          echo "===== ANDROID FILES ====="
+          find . -type f \( \
+            -name "AndroidManifest.xml" -o \
+            -name "CMakeLists.txt" -o \
+            -name "Application.mk" -o \
+            -name "*.cpp" \
+          \) | head -200
