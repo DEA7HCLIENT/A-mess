@@ -1,5 +1,5 @@
 
-name: WEX CLIENT 2.07 Build
+name: WEX CLIENT 2.07
 
 on:
   workflow_dispatch:
@@ -33,23 +33,47 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Install Android components
+      - name: Find Gradle project
+        id: project
+        shell: bash
+        run: |
+          echo "Searching for Gradle wrapper..."
+
+          WRAPPER=$(find . -type f -name gradlew \
+            -not -path '*/.git/*' | head -n 1)
+
+          if [ -n "$WRAPPER" ]; then
+            PROJECT_DIR=$(dirname "$WRAPPER")
+            echo "dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
+            echo "Found wrapper: $WRAPPER"
+          else
+            echo "Gradle wrapper not found."
+            find . -maxdepth 4 -type f \
+              \( -name build.gradle -o \
+                 -name build.gradle.kts -o \
+                 -name settings.gradle -o \
+                 -name settings.gradle.kts \)
+            exit 1
+          fi
+
+      - name: Install Android SDK
         run: |
           sdkmanager --install \
             "platform-tools" \
             "platforms;android-35" \
             "build-tools;35.0.0"
 
-      - name: Grant permissions
-        run: chmod +x gradlew
-
-      - name: Build WEX CLIENT 2.07
-        run: ./gradlew assembleDebug --stacktrace
+      - name: Build WEX CLIENT
+        working-directory: ${{ steps.project.outputs.dir }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: WEX-CLIENT-2.07-APK
-          path: '**/build/outputs/apk/**/*.apk'
+          path: |
+            **/build/outputs/apk/**/*.apk
           if-no-files-found: error
           retention-days: 14
